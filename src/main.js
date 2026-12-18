@@ -33,14 +33,14 @@ const camera = new THREE.PerspectiveCamera(45, sizes.width / sizes.height, 0.1, 
 camera.position.set(20/1.2, 11/1.2, 13/1.2);
 
 // Renderer
-const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
 renderer.setSize(sizes.width, sizes.height);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 // Orbit Controls
 const controls = new OrbitControls(camera, renderer.domElement);
 
-controls.minDistance = 10;
+controls.minDistance = 0;
 controls.maxDistance = 35;
 controls.minPolarAngle = 0;
 controls.maxPolarAngle = Math.PI / 2;
@@ -61,15 +61,34 @@ loader.setDRACOLoader(dracoLoader);
 
 // Environment Map
 const environmentMap = new THREE.CubeTextureLoader()
-    .setPath('textures/skybox/')
+    .setPath('textures/environment/')
     .load(['px.webp', 'nx.webp', 'py.webp', 'ny.webp', 'pz.webp', 'nz.webp']);
+
+
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; // Use ACES Filmic tone mapping
+    renderer.toneMappingExposure = 6; // Adjust exposure (lower values make it darker)
+
+const skyboxTexture = new THREE.CubeTextureLoader()
+.setPath('textures/skybox/') // Path to your skybox images
+.load([
+    'px.webp', // Positive X
+    'nx.webp', // Negative X
+    'py.webp', // Positive Y
+    'ny.webp', // Negative Y
+    'pz.webp', // Positive Z
+    'nz.webp', // Negative Z
+]);
+
+// Set the skybox as the scene background
+scene.background = skyboxTexture;
 
 // Texture Map
 const textureMap = {
     First: { day: "/textures/Texture_Set_One.webp", night: "" },
     Second: { day: "/textures/Texture_Set_Two.webp", night: "" },
     Third: { day: "/textures/Texture_Set_Three.webp", night: "" },
-    Fourth: { day: "/textures/Texture_Set_Four.webp", night: "" },
+    Fourth: { day: "/textures/TextureSetFourV2.webp", night: "" },
+    Alpha: { day: "/textures/Texture_Set_Alpha.webp", night: "" },
 };
 
 const loadedTextures = { day: {}, night: {} };
@@ -158,7 +177,7 @@ function handleRaycasterInteraction() {
 window.addEventListener("click", handleRaycasterInteraction);
 
 // Load Model
-loader.load("/models/Room_Portfolio.glb", (glb) => {
+loader.load("/models/Room_Portfolio_Test.glb", (glb) => {
     glb.scene.traverse((child) => {
         if (child.isMesh) {
             if (child.name.includes("Water")) {
@@ -166,6 +185,15 @@ loader.load("/models/Room_Portfolio.glb", (glb) => {
                     color: 0x558BC8,
                     transparent: true,
                     opacity: 0.66,
+                    depthWrite: false,
+                });
+            } else if (child.name.includes("Alpha")) {
+                // See-through objects: use the Alpha texture for both color and transparency
+                child.material = new THREE.MeshBasicMaterial({
+                    map: loadedTextures.day.Alpha,
+                    alphaMap: loadedTextures.day.Alpha,
+                    transparent: true,
+                    side: THREE.DoubleSide,
                     depthWrite: false,
                 });
             } else if (child.name.includes("Glass")) {
